@@ -262,6 +262,14 @@ export async function trial(arm, trialNumber, env) {
   return row;
 }
 
+export function parseTrialCount(value) {
+  const trials = Number(value);
+  if (!Number.isInteger(trials) || trials < 1 || trials > 100) {
+    throw new Error('Trials must be an integer from 1 to 100.');
+  }
+  return trials;
+}
+
 async function main() {
   const { values } = parseArgs({ options: {
     config: { type: 'string' }, output: { type: 'string' },
@@ -271,8 +279,7 @@ async function main() {
   if (!values.config || !values.output || !values['allow-scale']) {
     throw new Error('Usage: node scripts/compare-pis-startup.mjs --config FILE --output DIRECTORY --trials 5 --allow-scale');
   }
-  const trials = Number(values.trials);
-  if (!Number.isInteger(trials) || trials < 1 || trials > 50) throw new Error('Trials must be an integer from 1 to 50.');
+  const trials = parseTrialCount(values.trials);
   const config = JSON.parse(readFileSync(values.config, 'utf8'));
   if (!config.subscription || !config.resourceGroup || config.arms?.length !== 2 ||
     config.arms[0].mode !== 'systemd' || config.arms[1].mode !== 'daemonset') {

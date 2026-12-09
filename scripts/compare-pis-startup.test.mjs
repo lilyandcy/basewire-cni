@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { measurement, summarize, trial, validateMetadata, validatePools } from './compare-pis-startup.mjs';
+import { measurement, parseTrialCount, summarize, trial, validateMetadata, validatePools } from './compare-pis-startup.mjs';
 
 const hash = 'a'.repeat(64);
 const metadata = {
@@ -19,6 +19,13 @@ const ready = (name, created = '2026-12-09T12:00:30Z', transition = '2026-12-09T
     conditions: [{ type: 'Ready', status: 'True', lastTransitionTime: transition }],
     nodeInfo: { kernelVersion: 'same' }, podIP: '10.244.0.2',
   },
+});
+
+test('accepts 100 paired trials while retaining a bounded positive integer limit', () => {
+  for (const value of ['1', '5', '100']) assert.equal(parseTrialCount(value), Number(value));
+  for (const value of ['0', '-1', '1.5', '101', 'NaN', 'Infinity']) {
+    assert.throws(() => parseTrialCount(value), /integer from 1 to 100/);
+  }
 });
 
 test('rejects mismatched binaries, mutable image tags and swapped startup modes', () => {

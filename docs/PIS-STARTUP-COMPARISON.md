@@ -106,6 +106,12 @@ node .\scripts\compare-pis-startup.mjs --config .\pis-out\comparison.json `
   --output .\pis-out\results --trials 5 --allow-scale
 ```
 
+`--trials` accepts 1-100 paired trials (default 5). A 100-trial run performs
+100 scale-outs per mode, 200 total, with a scale-down after each. At the observed
+smoke-test pace, allow roughly 11-12 hours plus initial image/cluster preparation.
+Keep the execution host awake and authenticated, retain incremental evidence,
+and tear down the disposable cloud resources after the run, including on failure.
+
 The runner validates context/API-server identity, BYO networking, pool settings,
 PIS IDs, labels, matching binary/launcher hashes and cached image digests **before
 scaling**. Use a new output directory. It creates a dedicated namespace, refuses
