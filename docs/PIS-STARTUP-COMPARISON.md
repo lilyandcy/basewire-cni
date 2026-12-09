@@ -39,11 +39,11 @@ https://learn.microsoft.com/azure/aks/prepared-image-specification
    during scale-out:
 
    ```powershell
-   .\deploy\pis\build-pis.ps1 -ResourceGroup <test-rg> -AuthMode uami `
+   .\deploy\pis\build-pis.ps1 -Subscription <test-subscription> -ResourceGroup <test-rg> -AuthMode uami `
      -PisName basewire-systemd -PisVersion v1 -StartupMode systemd `
      -BootstrapImage <bootstrap@sha256:digest> -WorkloadImage <agnhost@sha256:digest> `
      -OutDir .\pis-out\systemd
-   .\deploy\pis\build-pis.ps1 -ResourceGroup <test-rg> -AuthMode uami `
+   .\deploy\pis\build-pis.ps1 -Subscription <test-subscription> -ResourceGroup <test-rg> -AuthMode uami `
      -PisName basewire-daemonset -PisVersion v1 -StartupMode daemonset `
      -BootstrapImage <same-bootstrap@sha256:digest> -WorkloadImage <same-agnhost@sha256:digest> `
      -OutDir .\pis-out\daemonset

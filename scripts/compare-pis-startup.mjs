@@ -56,13 +56,13 @@ export function validatePools(pools) {
     if (pool.count !== 2 || pool.enableAutoScaling || pool.provisioningState !== 'Succeeded') {
       throw new Error('Both pools must be stable at two nodes with autoscaling disabled.');
     }
-    if (pool.osType !== 'Linux' || pool.osSKU !== 'Ubuntu') {
+    if (pool.osType !== 'Linux' || pool.osSku !== 'Ubuntu') {
       throw new Error('This host-namespace experiment requires Linux/Ubuntu pools.');
     }
   }
-  for (const key of ['vmSize', 'osSKU', 'osDiskType', 'osDiskSizeGB', 'kubeletDiskType',
+  for (const key of ['vmSize', 'osSku', 'osDiskType', 'osDiskSizeGb', 'kubeletDiskType',
     'orchestratorVersion', 'currentOrchestratorVersion', 'nodeImageVersion', 'maxPods',
-    'availabilityZones', 'nodeTaints', 'kubeletConfig', 'linuxOSConfig', 'mode']) {
+    'availabilityZones', 'nodeTaints', 'kubeletConfig', 'linuxOsConfig', 'mode']) {
     if (JSON.stringify(pools[0][key]) !== JSON.stringify(pools[1][key])) {
       throw new Error(`Node pool comparison mismatch: ${key}`);
     }
@@ -124,7 +124,9 @@ function podSpec(name, image, { node, pool, excluded = [] } = {}) {
   if (pool) {
     spec.nodeSelector = { agentpool: pool };
     spec.affinity = { nodeAffinity: { requiredDuringSchedulingIgnoredDuringExecution: {
-      nodeSelectorTerms: [{ matchFields: [{ key: 'metadata.name', operator: 'NotIn', values: excluded }] }],
+      nodeSelectorTerms: [{ matchFields: excluded.map(name => ({
+        key: 'metadata.name', operator: 'NotIn', values: [name],
+      })) }],
     } } };
   }
   return { apiVersion: 'v1', kind: 'Pod', metadata: { name, namespace: 'basewire-startup-bench' }, spec };
@@ -313,7 +315,7 @@ async function main() {
       throw new Error('kubectl context does not match the specified AKS cluster.');
     }
     const pool = env.az(['aks', 'nodepool', 'show']);
-    if (pool.preparedImageSpecificationId?.toLowerCase() !== metadata[i].pisVersionId.toLowerCase()) {
+    if (pool.preparedImageSpecificationProfile?.preparedImageSpecificationId?.toLowerCase() !== metadata[i].pisVersionId.toLowerCase()) {
       throw new Error('Node pool PIS version differs from the supplied build metadata.');
     }
     if (pool.nodeLabels?.['basewire.io/startup'] !== config.arms[i].mode) throw new Error('Pool startup label is missing/wrong.');
@@ -334,7 +336,7 @@ async function main() {
   for (const key of ['location', 'kubernetesVersion']) {
     if (clusters[0][key] !== clusters[1][key]) throw new Error(`Cluster ${key} differs.`);
   }
-  const networkKeys = ['podCidr', 'serviceCidr', 'dnsServiceIP', 'outboundType', 'loadBalancerSku'];
+  const networkKeys = ['podCidr', 'serviceCidr', 'dnsServiceIp', 'outboundType', 'loadBalancerSku'];
   for (const key of networkKeys) {
     if (clusters[0].networkProfile[key] !== clusters[1].networkProfile[key]) throw new Error(`Network ${key} differs.`);
   }

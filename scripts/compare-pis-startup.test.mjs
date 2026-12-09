@@ -33,9 +33,11 @@ test('rejects mismatched binaries, mutable image tags and swapped startup modes'
 });
 
 test('rejects unmatched infrastructure and autoscaling before mutation', () => {
-  const pool = { count: 2, enableAutoScaling: false, provisioningState: 'Succeeded', vmSize: 'Standard_D2s_v5', osType: 'Linux', osSKU: 'Ubuntu' };
+  const pool = { count: 2, enableAutoScaling: false, provisioningState: 'Succeeded', vmSize: 'Standard_D2s_v5', osType: 'Linux', osSku: 'Ubuntu', osDiskSizeGb: 128, linuxOsConfig: null };
   assert.doesNotThrow(() => validatePools([pool, { ...pool }]));
   assert.throws(() => validatePools([pool, { ...pool, vmSize: 'Standard_D4s_v5' }]), /vmSize/);
+  assert.throws(() => validatePools([pool, { ...pool, osDiskSizeGb: 256 }]), /osDiskSizeGb/);
+  assert.throws(() => validatePools([pool, { ...pool, linuxOsConfig: { sysctls: {} } }]), /linuxOsConfig/);
   assert.throws(() => validatePools([pool, { ...pool, enableAutoScaling: true }]), /autoscaling/);
 });
 
@@ -76,7 +78,10 @@ test('trial checks real placement/connectivity/host hashes and always scales bac
           targetName = object.metadata.name;
           assert.equal(object.spec.nodeName, undefined);
           assert.deepEqual(object.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution
-            .nodeSelectorTerms[0].matchFields[0].values, ['old-0', 'old-1']);
+            .nodeSelectorTerms[0].matchFields, [
+              { key: 'metadata.name', operator: 'NotIn', values: ['old-0'] },
+              { key: 'metadata.name', operator: 'NotIn', values: ['old-1'] },
+            ]);
         }
         return 'created';
       }
