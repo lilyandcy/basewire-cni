@@ -1,0 +1,234 @@
+<#
+.SYNOPSIS
+    Packages basewire binaries & systemd configs into a SHA-256-verified tarball,
+    stages it to a private Azure Storage container (either UAMI RBAC or short-lived read-only HTTPS SAS),
+    and creates an AKS Prepared Image Specification (PIS) version.
+#>
+param(
+    [string]$ResourceGroup = "basewire-rg",
+    [string]$Location = "westus3",
+    [string]$PisName = "basewire-pis",
+    [string]$PisVersion = "v1",
+    [ValidateSet("sas", "uami")]
+    [string]$AuthMode = "sas",
+    [int]$SasExpiryHours = 2,
+    [string]$StorageAccountName = "",
+    [string]$UamiName = "basewire-pis-uami",
+    [string]$ContainerName = "basewire",
+    [string]$OutDir = ""
+)
+
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+if (-not $OutDir) {
+    $OutDir = Join-Path $env:TEMP "basewire-pis-out"
+}
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+
+$cniBin = Join-Path $root "bin\basewire"
+$agentBin = Join-Path $root "bin\basewire-agent"
+if (-not (Test-Path $cniBin) -or -not (Test-Path $agentBin)) {
+    throw "Static Linux binaries not found in bin\. Run scripts\build.ps1 first."
+}
+
+# 1. Build POSIX tar.gz bundle with Unix LF line endings on all systemd/sysctl files.
+$bundlePath = Join-Path $OutDir "basewire-pis-bundle.tar.gz"
+$pyScript = @'
+import io, os, sys, tarfile
+
+root, out_tar = sys.argv[1], sys.argv[2]
+files = [
+    (os.path.join(root, "bin", "basewire"), "opt/cni/bin/basewire", 0o755, False),
+    (os.path.join(root, "bin", "basewire-agent"), "usr/local/bin/basewire-agent", 0o755, False),
+    (os.path.join(root, "deploy", "systemd", "basewire-agent.service"), "etc/systemd/system/basewire-agent.service", 0o644, True),
+    (os.path.join(root, "deploy", "systemd", "10-basewire.link"), "etc/systemd/network/10-basewire.link", 0o644, True),
+    (os.path.join(root, "deploy", "systemd", "99-basewire.conf"), "etc/sysctl.d/99-basewire.conf", 0o644, True),
+]
+with tarfile.open(out_tar, "w:gz", format=tarfile.PAX_FORMAT) as tf:
+    for src, dst, mode, normalize_lf in files:
+        data = open(src, "rb").read()
+        if normalize_lf:
+            data = data.replace(b"\r\n", b"\n")
+        ti = tarfile.TarInfo(name=dst)
+        ti.size = len(data)
+        ti.mode = mode
+        ti.uid = 0
+        ti.gid = 0
+        ti.uname = "root"
+        ti.gname = "root"
+        tf.addfile(ti, io.BytesIO(data))
+print(f"Wrote {out_tar} ({os.path.getsize(out_tar)} bytes)")
+'@
+$pyScript | python - $root $bundlePath
+if ($LASTEXITCODE -ne 0) { throw "Failed to create bundle tarball" }
+
+$bundleSha = (Get-FileHash -Path $bundlePath -Algorithm SHA256).Hash.ToLower()
+$cniSha    = (Get-FileHash -Path $cniBin -Algorithm SHA256).Hash.ToLower()
+$agentSha  = (Get-FileHash -Path $agentBin -Algorithm SHA256).Hash.ToLower()
+Write-Host "SHA-256 bundle=$bundleSha"
+Write-Host "SHA-256 cni   =$cniSha"
+Write-Host "SHA-256 agent =$agentSha"
+
+# 2. Ensure RG and private Storage Account exist (skip creation when targeting an existing MC_* RG).
+$rgExists = (az group exists --name $ResourceGroup --only-show-errors).Trim()
+if ($rgExists -ne "true") {
+    az group create --name $ResourceGroup --location $Location --only-show-errors | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Failed to create resource group $ResourceGroup" }
+}
+
+if (-not $StorageAccountName) {
+    $suffix = (Get-Date -Format "MMddHHmm")
+    $StorageAccountName = "basewire$suffix".ToLower()
+}
+
+$allowSharedKey = if ($AuthMode -eq "sas") { "true" } else { "false" }
+Write-Host "Ensuring private Storage Account $StorageAccountName in $Location (authMode=$AuthMode)..."
+$sa = az storage account create `
+    --resource-group $ResourceGroup `
+    --name $StorageAccountName `
+    --location $Location `
+    --sku Standard_LRS `
+    --kind StorageV2 `
+    --min-tls-version TLS1_2 `
+    --allow-blob-public-access false `
+    --allow-shared-key-access $allowSharedKey `
+    -o json | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw "Failed to create/update storage account $StorageAccountName" }
+
+$uami = $null
+$uamiClientId = ""
+$bundleBaseUrl = "https://$StorageAccountName.blob.core.windows.net/$ContainerName/basewire-pis-bundle.tar.gz"
+$bundleFetchUrl = $bundleBaseUrl
+
+if ($AuthMode -eq "uami") {
+    $uami = az identity create --resource-group $ResourceGroup --name $UamiName --location $Location -o json | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0) { throw "Failed to create UAMI $UamiName" }
+    $uamiClientId = $uami.clientId
+
+    $meObjId = (az ad signed-in-user show --query id -o tsv).Trim()
+    az role assignment create --assignee-object-id $meObjId --assignee-principal-type User --role "Storage Blob Data Contributor" --scope $sa.id --only-show-errors | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Failed to assign Storage Blob Data Contributor to current user" }
+    az role assignment create --assignee-object-id $uami.principalId --assignee-principal-type ServicePrincipal --role "Storage Blob Data Reader" --scope $sa.id --only-show-errors | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Failed to assign Storage Blob Data Reader to PIS UAMI" }
+
+    $uploaded = $false
+    for ($i = 1; $i -le 18; $i++) {
+        az storage container create --account-name $StorageAccountName --name $ContainerName --auth-mode login --only-show-errors 2>$null | Out-Null
+        if ($LASTEXITCODE -eq 0) {
+            az storage blob upload `
+                --account-name $StorageAccountName `
+                --container-name $ContainerName `
+                --name "basewire-pis-bundle.tar.gz" `
+                --file $bundlePath `
+                --overwrite `
+                --auth-mode login `
+                --only-show-errors | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+                $uploaded = $true
+                break
+            }
+        }
+        Write-Host "Waiting for Storage Blob RBAC propagation ($i/18)..."
+        Start-Sleep -Seconds 10
+    }
+    if (-not $uploaded) { throw "Failed to upload bundle to private storage container" }
+} else {
+    $key = (az storage account keys list --resource-group $ResourceGroup --account-name $StorageAccountName --query "[0].value" -o tsv).Trim()
+    if (-not $key) { throw "Failed to read storage account key" }
+
+    az storage container create --account-name $StorageAccountName --name $ContainerName --account-key $key --only-show-errors | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Failed to create storage container" }
+
+    az storage blob upload `
+        --account-name $StorageAccountName `
+        --container-name $ContainerName `
+        --name "basewire-pis-bundle.tar.gz" `
+        --file $bundlePath `
+        --overwrite `
+        --account-key $key `
+        --only-show-errors | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Failed to upload bundle blob" }
+
+    $expiry = (Get-Date).ToUniversalTime().AddHours($SasExpiryHours).ToString("yyyy-MM-ddTHH:mm:ssZ")
+    $sas = (az storage blob generate-sas `
+        --account-name $StorageAccountName `
+        --container-name $ContainerName `
+        --name "basewire-pis-bundle.tar.gz" `
+        --permissions r `
+        --expiry $expiry `
+        --https-only `
+        --account-key $key `
+        -o tsv).Trim()
+    if (-not $sas) { throw "Failed to generate read-only blob SAS" }
+    $bundleFetchUrl = "${bundleBaseUrl}?${sas}"
+    Write-Host "Uploaded bundle and generated short-lived read-only HTTPS SAS (expires $expiry)."
+}
+
+# 3. Render customization script JSON (strict Unix LF endings).
+$scriptTemplate = (Get-Content -Raw -Path (Join-Path $PSScriptRoot "install-basewire.sh")) -replace "`r`n", "`n"
+$renderedScript = $scriptTemplate `
+    -replace "__AUTH_MODE__", $AuthMode `
+    -replace "__BUNDLE_URL__", $bundleFetchUrl `
+    -replace "__UAMI_CLIENT_ID__", $uamiClientId `
+    -replace "__BUNDLE_SHA256__", $bundleSha `
+    -replace "__CNI_BIN_SHA256__", $cniSha `
+    -replace "__AGENT_BIN_SHA256__", $agentSha `
+    -replace "__PIS_VERSION__", $PisVersion
+
+$scriptsSpecPath = Join-Path $OutDir "customization-scripts.json"
+$specObj = @(
+    @{
+        name             = "install-basewire"
+        executionPoint   = "NodeImageBuildTime"
+        scriptType       = "Bash"
+        script           = $renderedScript
+        postScriptAction = "None"
+    }
+)
+ConvertTo-Json -InputObject $specObj -Depth 4 | Set-Content -Path $scriptsSpecPath -Encoding utf8
+
+# 4. Create the AKS Prepared Image Specification resource.
+Write-Host "Creating AKS Prepared Image Specification $PisName (version $PisVersion) in $Location..."
+$pisArgs = @(
+    "aks", "prepared-image-specification", "create",
+    "--resource-group", $ResourceGroup,
+    "--name", $PisName,
+    "--location", $Location,
+    "--version", $PisVersion,
+    "--customization-scripts", "@$scriptsSpecPath",
+    "-o", "json"
+)
+if ($uami) {
+    $pisArgs += @("--assign-identity", $uami.id)
+}
+$pisJson = & az @pisArgs
+if ($LASTEXITCODE -ne 0) { throw "az aks prepared-image-specification create failed" }
+
+# Remove rendered spec JSON containing the short-lived SAS right after submission.
+if ($AuthMode -eq "sas" -and (Test-Path $scriptsSpecPath)) {
+    Remove-Item -Force $scriptsSpecPath
+}
+
+$pis = $pisJson | ConvertFrom-Json
+$meta = [ordered]@{
+    pisId              = $pis.id
+    pisVersionId       = "$($pis.id)/versions/$PisVersion"
+    pisName            = $PisName
+    pisVersion         = $PisVersion
+    authMode           = $AuthMode
+    storageAccountName = $StorageAccountName
+    storageAccountId   = $sa.id
+    bundleUrl          = $bundleBaseUrl
+    bundleSha256       = $bundleSha
+    cniSha256          = $cniSha
+    agentSha256        = $agentSha
+}
+if ($uami) {
+    $meta.uamiId = $uami.id
+    $meta.uamiClientId = $uami.clientId
+    $meta.uamiPrincipalId = $uami.principalId
+}
+$metaPath = Join-Path $OutDir "pis-build-meta.json"
+$meta | ConvertTo-Json -Depth 4 | Set-Content -Path $metaPath -Encoding utf8
+Write-Host "PIS ready: $($pis.id)"
+Write-Host "Metadata written to: $metaPath"

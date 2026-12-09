@@ -1,0 +1,9 @@
+[
+  {
+    "name": "install-basewire",
+    "executionPoint": "NodeImageBuildTime",
+    "scriptType": "Bash",
+    "script": "__CUSTOMIZATION_SCRIPT__",
+    "postScriptAction": "None"
+  }
+]

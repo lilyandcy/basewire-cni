@@ -1,0 +1,39 @@
+# BYO-CNI bootstrap installer DaemonSet for AKS --network-plugin none clusters.
+# In production VHD-baked mode, binaries and the systemd unit are pre-installed on the VHD
+# and this DaemonSet is not needed. On stock AKS BYO CNI clusters, this hostNetwork DaemonSet
+# stages the binaries + systemd service onto each node so we can validate real systemd boot.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: basewire-installer
+  namespace: kube-system
+  labels:
+    app: basewire-installer
+spec:
+  selector:
+    matchLabels:
+      app: basewire-installer
+  template:
+    metadata:
+      labels:
+        app: basewire-installer
+    spec:
+      hostNetwork: true
+      hostPID: true
+      serviceAccountName: basewire-agent
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: installer
+          image: mcr.microsoft.com/azurelinux/base/core:3.0
+          command: ["/bin/sh", "-c", "sleep infinity"]
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: host-root
+              mountPath: /host
+      volumes:
+        - name: host-root
+          hostPath:
+            path: /
+            type: Directory

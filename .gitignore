@@ -1,0 +1,36 @@
+# Compiled binaries & release archives
+/bin/
+/dist/
+*.exe
+*.out
+*.test
+
+# PIS staging & temporary build outputs
+pis-out/
+basewire-pis-bundle*.tar.gz
+customization-scripts*.json
+pis-build-meta*.json
+pis-*-meta.json
+
+# Kubeconfigs, secrets, SAS tokens, and private keys
+*.kubeconfig
+kubeconfig
+*.pem
+*.key
+*.crt
+*.sas
+.env
+.env.*
+
+# Logs & runtime state
+*.log
+*.ndjson
+coverage.txt
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

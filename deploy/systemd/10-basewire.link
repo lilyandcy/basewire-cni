@@ -1,0 +1,7 @@
+# Prevent systemd-udevd (99-default.link MACAddressPolicy=persistent) from overwriting
+# kernel-assigned or deterministic MAC addresses on BaseWire VXLAN and pod veth devices.
+[Match]
+OriginalName=vxlan0 bw*
+
+[Link]
+MACAddressPolicy=none

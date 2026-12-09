@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    name: Vet, Test, and Cross-Compile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test with race detector
+        run: go test -race -count=1 ./...
+
+      - name: Build static linux/amd64 and linux/arm64 binaries
+        run: |
+          make build-linux-amd64 build-linux-arm64
+          ls -lh bin/linux-amd64 bin/linux-arm64
+          file bin/linux-amd64/basewire bin/linux-amd64/basewire-agent \
+               bin/linux-arm64/basewire bin/linux-arm64/basewire-agent

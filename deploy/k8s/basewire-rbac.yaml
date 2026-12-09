@@ -1,0 +1,132 @@
+# Zero-DaemonSet RBAC for VHD/PIS/image-baked nodes authenticating via kubelet kubeconfig
+# (/etc/kubernetes/kubelet.conf on kubeadm, /var/lib/kubelet/kubeconfig on AKS/EKS;
+# identity: system:node:<nodeName>, group: system:nodes).
+#
+# Least-privilege permissions granted to system:nodes:
+# 1. Read-only cluster watch on nodes (peer overlay discovery), pods, namespaces, and
+#    networkpolicies (native nftables L3/L4 NetworkPolicy enforcement).
+# 2. Scoped kube-system ConfigMap access for:
+#    - Atomic CAS node CIDR allocation (kube-system/basewire-ipam-state)
+#    - Read-only --cluster-cidr=auto discovery (kube-system/kube-proxy, basewire-config)
+# On Kubernetes 1.36+ (including AKS), NodeAuthorizer + NodeRestriction already permit
+# system:node:<name> to patch custom basewire.io/* annotations on its OWN Node object while
+# blocking kube-system Leases (ConfigMaps are not blocked by NodeRestriction).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: basewire-node-reader
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "pods", "namespaces"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: basewire-node-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: basewire-node-reader
+subjects:
+  - kind: Group
+    name: system:nodes
+    apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: basewire-ipam-configmap
+  namespace: kube-system
+rules:
+  # Required for initial creation of kube-system/basewire-ipam-state on a new cluster
+  # (Kubernetes RBAC does not apply resourceNames to create verbs).
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["basewire-ipam-state"]
+    verbs: ["get", "update"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["kube-proxy", "basewire-config"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: basewire-ipam-configmap
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: basewire-ipam-configmap
+subjects:
+  - kind: Group
+    name: system:nodes
+    apiGroup: rbac.authorization.k8s.io
+---
+# Optional dedicated ServiceAccount RBAC (used only for non-baked BYO-CNI installer staging).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: basewire-agent
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: basewire-agent
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: [""]
+    resources: ["pods", "namespaces"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: basewire-agent
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: basewire-agent
+subjects:
+  - kind: ServiceAccount
+    name: basewire-agent
+    namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: basewire-agent-ipam-configmap
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: basewire-ipam-configmap
+subjects:
+  - kind: ServiceAccount
+    name: basewire-agent
+    namespace: kube-system
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: basewire-agent-token
+  namespace: kube-system
+  annotations:
+    kubernetes.io/service-account.name: basewire-agent
+type: kubernetes.io/service-account-token
