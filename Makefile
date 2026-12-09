@@ -36,9 +36,10 @@ package: build-linux-amd64 build-linux-arm64
 		stage="$(DIST_DIR)/stage-$${arch}"; \
 		rm -rf "$${stage}"; \
 		mkdir -p "$${stage}/opt/cni/bin" "$${stage}/usr/local/bin" \
-			"$${stage}/etc/systemd/system" "$${stage}/etc/systemd/network" "$${stage}/etc/sysctl.d"; \
+			"$${stage}/usr/local/lib/basewire" "$${stage}/etc/systemd/system" "$${stage}/etc/systemd/network" "$${stage}/etc/sysctl.d"; \
 		install -m 0755 "$(BIN_DIR)/linux-$${arch}/basewire" "$${stage}/opt/cni/bin/basewire"; \
 		install -m 0755 "$(BIN_DIR)/linux-$${arch}/basewire-agent" "$${stage}/usr/local/bin/basewire-agent"; \
+		install -m 0755 deploy/systemd/run-basewire-agent.sh "$${stage}/usr/local/lib/basewire/run-agent.sh"; \
 		install -m 0644 deploy/systemd/basewire-agent.service "$${stage}/etc/systemd/system/basewire-agent.service"; \
 		install -m 0644 deploy/systemd/10-basewire.link "$${stage}/etc/systemd/network/10-basewire.link"; \
 		install -m 0644 deploy/systemd/99-basewire.conf "$${stage}/etc/sysctl.d/99-basewire.conf"; \

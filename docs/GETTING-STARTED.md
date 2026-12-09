@@ -97,7 +97,7 @@ az aks get-credentials --resource-group "${RG}" --name "${CLUSTER}" --admin
 The PIS customization script (`deploy/pis/install-basewire.sh`):
 - Downloads the staged tarball with `set +x` (credentials are never logged)
 - Verifies SHA-256 checksums of both the tarball and installed static binaries
-- Installs `/opt/cni/bin/basewire`, `/usr/local/bin/basewire-agent`, `basewire-agent.service`, `10-basewire.link`, and `99-basewire.conf`
+- Installs `/opt/cni/bin/basewire`, `/usr/local/bin/basewire-agent`, `/usr/local/lib/basewire/run-agent.sh`, `basewire-agent.service`, `10-basewire.link`, and `99-basewire.conf`
 - Writes `/etc/basewire/baked-image.json` provenance metadata
 - Runs `systemctl enable basewire-agent.service` — **never starts the agent** and **leaves zero live conflist, IPAM state, credentials, or temp files in the captured image**
 

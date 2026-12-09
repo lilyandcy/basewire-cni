@@ -1,0 +1,55 @@
+# Experiment only: the image contains nsenter, not a second copy of the CNI.
+# PIS must cache this exact digest and mask the host systemd agent.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: basewire-agent-pis
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels:
+      app: basewire-agent-pis
+  template:
+    metadata:
+      labels:
+        app: basewire-agent-pis
+    spec:
+      nodeSelector:
+        kubernetes.io/os: linux
+        basewire.io/startup: daemonset
+      hostNetwork: true
+      hostPID: true
+      dnsPolicy: Default
+      automountServiceAccountToken: false
+      priorityClassName: system-node-critical
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: agent
+          image: __BOOTSTRAP_IMAGE__
+          imagePullPolicy: Never
+          securityContext:
+            privileged: true
+          resources:
+            requests:
+              cpu: "0"
+              memory: "0"
+            limits:
+              cpu: 500m
+              memory: 192Mi
+          readinessProbe:
+            httpGet:
+              host: 127.0.0.1
+              port: 9490
+              path: /readyz
+            periodSeconds: 1
+            timeoutSeconds: 1
+          volumeMounts:
+            - name: host-root
+              mountPath: /host
+              readOnly: true
+      volumes:
+        - name: host-root
+          hostPath:
+            path: /
+            type: Directory

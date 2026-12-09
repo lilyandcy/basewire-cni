@@ -15,10 +15,22 @@ param(
     [string]$StorageAccountName = "",
     [string]$UamiName = "basewire-pis-uami",
     [string]$ContainerName = "basewire",
+    [ValidateSet("systemd", "daemonset")]
+    [string]$StartupMode = "systemd",
+    [string]$BootstrapImage = "",
+    [string]$WorkloadImage = "",
     [string]$OutDir = ""
 )
 
 $ErrorActionPreference = "Stop"
+if ($StartupMode -eq "daemonset" -and -not $BootstrapImage) {
+    throw "DaemonSet mode requires -BootstrapImage pinned by SHA-256 digest."
+}
+foreach ($image in @($BootstrapImage, $WorkloadImage)) {
+    if ($image -and $image -notmatch '^[a-zA-Z0-9][a-zA-Z0-9._:/-]*@sha256:[a-f0-9]{64}$') {
+        throw "Experiment images must use an immutable registry/repository@sha256:digest reference."
+    }
+}
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $OutDir) {
     $OutDir = Join-Path $env:TEMP "basewire-pis-out"
@@ -41,6 +53,7 @@ files = [
     (os.path.join(root, "bin", "basewire"), "opt/cni/bin/basewire", 0o755, False),
     (os.path.join(root, "bin", "basewire-agent"), "usr/local/bin/basewire-agent", 0o755, False),
     (os.path.join(root, "deploy", "systemd", "basewire-agent.service"), "etc/systemd/system/basewire-agent.service", 0o644, True),
+    (os.path.join(root, "deploy", "systemd", "run-basewire-agent.sh"), "usr/local/lib/basewire/run-agent.sh", 0o755, True),
     (os.path.join(root, "deploy", "systemd", "10-basewire.link"), "etc/systemd/network/10-basewire.link", 0o644, True),
     (os.path.join(root, "deploy", "systemd", "99-basewire.conf"), "etc/sysctl.d/99-basewire.conf", 0o644, True),
 ]
@@ -65,6 +78,13 @@ if ($LASTEXITCODE -ne 0) { throw "Failed to create bundle tarball" }
 $bundleSha = (Get-FileHash -Path $bundlePath -Algorithm SHA256).Hash.ToLower()
 $cniSha    = (Get-FileHash -Path $cniBin -Algorithm SHA256).Hash.ToLower()
 $agentSha  = (Get-FileHash -Path $agentBin -Algorithm SHA256).Hash.ToLower()
+$launcherText = (Get-Content -Raw (Join-Path $root "deploy\systemd\run-basewire-agent.sh")) -replace "`r`n", "`n"
+$hasher = [Security.Cryptography.SHA256]::Create()
+try {
+    $launcherSha = [BitConverter]::ToString($hasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($launcherText))).Replace("-", "").ToLower()
+} finally {
+    $hasher.Dispose()
+}
 Write-Host "SHA-256 bundle=$bundleSha"
 Write-Host "SHA-256 cni   =$cniSha"
 Write-Host "SHA-256 agent =$agentSha"
@@ -173,6 +193,7 @@ $renderedScript = $scriptTemplate `
     -replace "__BUNDLE_SHA256__", $bundleSha `
     -replace "__CNI_BIN_SHA256__", $cniSha `
     -replace "__AGENT_BIN_SHA256__", $agentSha `
+    -replace "__STARTUP_MODE__", $StartupMode `
     -replace "__PIS_VERSION__", $PisVersion
 
 $scriptsSpecPath = Join-Path $OutDir "customization-scripts.json"
@@ -201,6 +222,10 @@ $pisArgs = @(
 if ($uami) {
     $pisArgs += @("--assign-identity", $uami.id)
 }
+$cachedImages = @(@($BootstrapImage, $WorkloadImage) | Where-Object { $_ })
+if ($cachedImages.Count -gt 0) {
+    $pisArgs += @("--container-images") + $cachedImages
+}
 $pisJson = & az @pisArgs
 if ($LASTEXITCODE -ne 0) { throw "az aks prepared-image-specification create failed" }
 
@@ -222,6 +247,10 @@ $meta = [ordered]@{
     bundleSha256       = $bundleSha
     cniSha256          = $cniSha
     agentSha256        = $agentSha
+    launcherSha256     = $launcherSha
+    startupMode        = $StartupMode
+    bootstrapImage     = $BootstrapImage
+    workloadImage      = $WorkloadImage
 }
 if ($uami) {
     $meta.uamiId = $uami.id

@@ -1,0 +1,46 @@
+name: PIS startup experiment
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [lilyandcy-cni-latency-assessment]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate unchanged CNI and experiment
+        run: |
+          go vet ./...
+          go test -race -count=1 ./...
+          node --test scripts/compare-pis-startup.test.mjs
+          bash -n deploy/pis/install-basewire.sh deploy/systemd/run-basewire-agent.sh
+          make package VERSION=pis-experiment
+      - name: Parse PowerShell PIS builder
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/deploy/pis/build-pis.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors.Count) { throw ($errors | Out-String) }
+      - name: Build and verify bootstrap image
+        run: |
+          docker build -t basewire-bootstrap:experiment deploy/daemonset
+          docker run --rm --entrypoint /usr/bin/nsenter basewire-bootstrap:experiment --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pis-experiment-binaries
+          path: |
+            bin/basewire
+            bin/basewire-agent
+            dist/basewire-*.tar.gz
+            dist/SHA256SUMS

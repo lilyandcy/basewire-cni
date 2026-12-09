@@ -112,6 +112,10 @@ We are transparent about what is implemented and validated versus what remains b
 
 ## Quick Start
 
+For a controlled **same-CNI, same-PIS-content** comparison of systemd versus
+DaemonSet startup, see [PIS startup comparison](docs/PIS-STARTUP-COMPARISON.md).
+The DaemonSet variant is experimental and does not change the default deployment.
+
 Follow the flagship deployment guide in **[`docs/GETTING-STARTED.md`](docs/GETTING-STARTED.md)** to build or download the static binaries, bake an AKS Prepared Image Specification (PIS) (or any `kubeadm` / EKS node image), apply the single minimal RBAC manifest (`deploy/k8s/basewire-rbac.yaml`), and boot a zero-DaemonSet cluster.
 
 ### Build & Test Locally

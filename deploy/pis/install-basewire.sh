@@ -13,6 +13,12 @@ BUNDLE_SHA256="__BUNDLE_SHA256__"
 CNI_BIN_SHA256="__CNI_BIN_SHA256__"
 AGENT_BIN_SHA256="__AGENT_BIN_SHA256__"
 PIS_VERSION="__PIS_VERSION__"
+STARTUP_MODE="__STARTUP_MODE__"
+
+case "${STARTUP_MODE}" in
+  systemd|daemonset) ;;
+  *) echo "[basewire-pis] ERROR: invalid startup mode ${STARTUP_MODE}" >&2; exit 1 ;;
+esac
 
 WORKDIR="$(mktemp -d /tmp/basewire-pis.XXXXXX)"
 cleanup() {
@@ -87,6 +93,7 @@ mkdir -p /opt/cni/bin /usr/local/bin /etc/systemd/system /etc/systemd/network /e
 tar -xzpf "${WORKDIR}/bundle.tar.gz" -C / --no-same-owner
 
 chmod 0755 /opt/cni/bin/basewire /usr/local/bin/basewire-agent
+chmod 0755 /usr/local/lib/basewire/run-agent.sh
 chmod 0644 /etc/systemd/system/basewire-agent.service \
            /etc/systemd/network/10-basewire.link \
            /etc/sysctl.d/99-basewire.conf
@@ -102,13 +109,23 @@ cat > /etc/basewire/baked-image.json <<EOF
 {
   "bakedBy": "basewire-pis",
   "pisVersion": "${PIS_VERSION}",
+  "startupMode": "${STARTUP_MODE}",
   "cniSha256": "${CNI_BIN_SHA256}",
   "agentSha256": "${AGENT_BIN_SHA256}"
 }
 EOF
 chmod 0644 /etc/basewire/baked-image.json
 
-systemctl daemon-reload || true
-systemctl enable basewire-agent.service
+systemctl daemon-reload
+if [ "${STARTUP_MODE}" = "systemd" ]; then
+  systemctl unmask basewire-agent.service
+  systemctl enable basewire-agent.service
+else
+  systemctl disable basewire-agent.service
+  # A unit in /etc cannot be masked in place; keep the same unit bytes in /usr/lib.
+  mkdir -p /usr/lib/systemd/system
+  mv /etc/systemd/system/basewire-agent.service /usr/lib/systemd/system/basewire-agent.service
+  systemctl mask basewire-agent.service
+fi
 
-echo "[basewire-pis] Successfully baked basewire (${PIS_VERSION}) into node image."
+echo "[basewire-pis] Successfully baked basewire (${PIS_VERSION}, ${STARTUP_MODE}) into node image."

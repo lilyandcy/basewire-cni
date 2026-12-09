@@ -55,6 +55,7 @@ sequenceDiagram
 | `/opt/cni/bin/portmap` | Standard CNI `portmap` plugin (already present in AKS VHDs) | Existing |
 | `/usr/local/bin/basewire-agent` | Static Go systemd node daemon | ~7.4 MB |
 | `/etc/systemd/system/basewire-agent.service` | Systemd unit (`Before=kubelet.service`, `--kubeconfig /etc/basewire/kubeconfig,/var/lib/kubelet/kubeconfig`) | ~1 KB |
+| `/usr/local/lib/basewire/run-agent.sh` | Shared host agent launcher used by systemd and the experimental PIS DaemonSet | <1 KB |
 | `/etc/systemd/network/10-basewire.link` | `MACAddressPolicy=none` for `vxlan0` and `bw*` veths (prevents Ubuntu 24.04 `udevd` MAC drift) | <1 KB |
 | `/etc/sysctl.d/99-basewire.conf` | `net.ipv4.ip_forward=1`, `net.ipv4.conf.all.rp_filter=0`, `net.ipv4.conf.default.rp_filter=0` | <1 KB |
 | `/etc/basewire/baked-image.json` | Build provenance manifest (SHA-256 hashes, UTC build timestamp) | <1 KB |
@@ -133,12 +134,13 @@ Extract the verified archive into the VHD during Packer image build. **Do NOT en
 installBaseWire() {
     local tarball="/opt/basewire/downloads/basewire-linux-${CPU_ARCH}-v${BASEWIRE_VERSION}.tar.gz"
     local stage="/tmp/basewire-stage"
-    mkdir -p "${stage}" /opt/cni/bin /usr/local/bin /etc/systemd/system /etc/systemd/network /etc/sysctl.d /etc/basewire
+    mkdir -p "${stage}" /opt/cni/bin /usr/local/bin /usr/local/lib/basewire /etc/systemd/system /etc/systemd/network /etc/sysctl.d /etc/basewire
     tar -xzf "${tarball}" -C "${stage}"
     (cd "${stage}" && sha256sum -c SHA256SUMS)
 
     install -m 0755 "${stage}/basewire" /opt/cni/bin/basewire
     install -m 0755 "${stage}/basewire-agent" /usr/local/bin/basewire-agent
+    install -m 0755 "${stage}/run-basewire-agent.sh" /usr/local/lib/basewire/run-agent.sh
     install -m 0644 "${stage}/basewire-agent.service" /etc/systemd/system/basewire-agent.service
     install -m 0644 "${stage}/10-basewire.link" /etc/systemd/network/10-basewire.link
     install -m 0644 "${stage}/99-basewire.conf" /etc/sysctl.d/99-basewire.conf
