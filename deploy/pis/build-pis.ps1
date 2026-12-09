@@ -5,6 +5,7 @@
     and creates an AKS Prepared Image Specification (PIS) version.
 #>
 param(
+    [string]$Subscription = "",
     [string]$ResourceGroup = "basewire-rg",
     [string]$Location = "westus3",
     [string]$PisName = "basewire-pis",
@@ -23,6 +24,12 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$azureCli = (Get-Command az -CommandType Application).Source
+function Invoke-PisAz {
+    $azureArgs = @($args)
+    if ($Subscription) { $azureArgs += @("--subscription", $Subscription) }
+    & $azureCli @azureArgs
+}
 if ($StartupMode -eq "daemonset" -and -not $BootstrapImage) {
     throw "DaemonSet mode requires -BootstrapImage pinned by SHA-256 digest."
 }
@@ -90,9 +97,9 @@ Write-Host "SHA-256 cni   =$cniSha"
 Write-Host "SHA-256 agent =$agentSha"
 
 # 2. Ensure RG and private Storage Account exist (skip creation when targeting an existing MC_* RG).
-$rgExists = (az group exists --name $ResourceGroup --only-show-errors).Trim()
+$rgExists = (Invoke-PisAz group exists --name $ResourceGroup --only-show-errors).Trim()
 if ($rgExists -ne "true") {
-    az group create --name $ResourceGroup --location $Location --only-show-errors | Out-Null
+    Invoke-PisAz group create --name $ResourceGroup --location $Location --only-show-errors | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Failed to create resource group $ResourceGroup" }
 }
 
@@ -103,7 +110,7 @@ if (-not $StorageAccountName) {
 
 $allowSharedKey = if ($AuthMode -eq "sas") { "true" } else { "false" }
 Write-Host "Ensuring private Storage Account $StorageAccountName in $Location (authMode=$AuthMode)..."
-$sa = az storage account create `
+$sa = Invoke-PisAz storage account create `
     --resource-group $ResourceGroup `
     --name $StorageAccountName `
     --location $Location `
@@ -117,28 +124,29 @@ if ($LASTEXITCODE -ne 0) { throw "Failed to create/update storage account $Stora
 
 $uami = $null
 $uamiClientId = ""
-$bundleBaseUrl = "https://$StorageAccountName.blob.core.windows.net/$ContainerName/basewire-pis-bundle.tar.gz"
+$blobName = "basewire-pis-bundle-$bundleSha.tar.gz"
+$bundleBaseUrl = "https://$StorageAccountName.blob.core.windows.net/$ContainerName/$blobName"
 $bundleFetchUrl = $bundleBaseUrl
 
 if ($AuthMode -eq "uami") {
-    $uami = az identity create --resource-group $ResourceGroup --name $UamiName --location $Location -o json | ConvertFrom-Json
+    $uami = Invoke-PisAz identity create --resource-group $ResourceGroup --name $UamiName --location $Location -o json | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0) { throw "Failed to create UAMI $UamiName" }
     $uamiClientId = $uami.clientId
 
-    $meObjId = (az ad signed-in-user show --query id -o tsv).Trim()
-    az role assignment create --assignee-object-id $meObjId --assignee-principal-type User --role "Storage Blob Data Contributor" --scope $sa.id --only-show-errors | Out-Null
+    $meObjId = (Invoke-PisAz ad signed-in-user show --query id -o tsv).Trim()
+    Invoke-PisAz role assignment create --assignee-object-id $meObjId --assignee-principal-type User --role "Storage Blob Data Contributor" --scope $sa.id --only-show-errors | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Failed to assign Storage Blob Data Contributor to current user" }
-    az role assignment create --assignee-object-id $uami.principalId --assignee-principal-type ServicePrincipal --role "Storage Blob Data Reader" --scope $sa.id --only-show-errors | Out-Null
+    Invoke-PisAz role assignment create --assignee-object-id $uami.principalId --assignee-principal-type ServicePrincipal --role "Storage Blob Data Reader" --scope $sa.id --only-show-errors | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Failed to assign Storage Blob Data Reader to PIS UAMI" }
 
     $uploaded = $false
     for ($i = 1; $i -le 18; $i++) {
-        az storage container create --account-name $StorageAccountName --name $ContainerName --auth-mode login --only-show-errors 2>$null | Out-Null
+        Invoke-PisAz storage container create --account-name $StorageAccountName --name $ContainerName --auth-mode login --only-show-errors 2>$null | Out-Null
         if ($LASTEXITCODE -eq 0) {
-            az storage blob upload `
+            Invoke-PisAz storage blob upload `
                 --account-name $StorageAccountName `
                 --container-name $ContainerName `
-                --name "basewire-pis-bundle.tar.gz" `
+                --name $blobName `
                 --file $bundlePath `
                 --overwrite `
                 --auth-mode login `
@@ -153,16 +161,16 @@ if ($AuthMode -eq "uami") {
     }
     if (-not $uploaded) { throw "Failed to upload bundle to private storage container" }
 } else {
-    $key = (az storage account keys list --resource-group $ResourceGroup --account-name $StorageAccountName --query "[0].value" -o tsv).Trim()
+    $key = (Invoke-PisAz storage account keys list --resource-group $ResourceGroup --account-name $StorageAccountName --query "[0].value" -o tsv).Trim()
     if (-not $key) { throw "Failed to read storage account key" }
 
-    az storage container create --account-name $StorageAccountName --name $ContainerName --account-key $key --only-show-errors | Out-Null
+    Invoke-PisAz storage container create --account-name $StorageAccountName --name $ContainerName --account-key $key --only-show-errors | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Failed to create storage container" }
 
-    az storage blob upload `
+    Invoke-PisAz storage blob upload `
         --account-name $StorageAccountName `
         --container-name $ContainerName `
-        --name "basewire-pis-bundle.tar.gz" `
+        --name $blobName `
         --file $bundlePath `
         --overwrite `
         --account-key $key `
@@ -170,10 +178,10 @@ if ($AuthMode -eq "uami") {
     if ($LASTEXITCODE -ne 0) { throw "Failed to upload bundle blob" }
 
     $expiry = (Get-Date).ToUniversalTime().AddHours($SasExpiryHours).ToString("yyyy-MM-ddTHH:mm:ssZ")
-    $sas = (az storage blob generate-sas `
+    $sas = (Invoke-PisAz storage blob generate-sas `
         --account-name $StorageAccountName `
         --container-name $ContainerName `
-        --name "basewire-pis-bundle.tar.gz" `
+        --name $blobName `
         --permissions r `
         --expiry $expiry `
         --https-only `
@@ -226,7 +234,7 @@ $cachedImages = @(@($BootstrapImage, $WorkloadImage) | Where-Object { $_ })
 if ($cachedImages.Count -gt 0) {
     $pisArgs += @("--container-images") + $cachedImages
 }
-$pisJson = & az @pisArgs
+$pisJson = Invoke-PisAz @pisArgs
 if ($LASTEXITCODE -ne 0) { throw "az aks prepared-image-specification create failed" }
 
 # Remove rendered spec JSON containing the short-lived SAS right after submission.

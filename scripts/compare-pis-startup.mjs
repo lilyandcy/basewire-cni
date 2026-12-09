@@ -307,7 +307,7 @@ async function main() {
       throw new Error('kubectl context does not match the specified AKS cluster.');
     }
     const pool = env.az(['aks', 'nodepool', 'show']);
-    if (pool.creationData?.preparedImageSpecificationId?.toLowerCase() !== metadata[i].pisVersionId.toLowerCase()) {
+    if (pool.preparedImageSpecificationId?.toLowerCase() !== metadata[i].pisVersionId.toLowerCase()) {
       throw new Error('Node pool PIS version differs from the supplied build metadata.');
     }
     if (pool.nodeLabels?.['basewire.io/startup'] !== config.arms[i].mode) throw new Error('Pool startup label is missing/wrong.');
