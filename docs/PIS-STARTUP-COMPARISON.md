@@ -2,6 +2,9 @@
 
 This experiment compares **the same BaseWire CNI**, not BaseWire versus Cilium:
 
+The [December 9, 2026 live results](PIS-STARTUP-RESULTS.md) contain five measured
+pairs, complete sanitized timing data, and interpretation limits.
+
 | Arm | Baked contents | Agent startup |
 |---|---|---|
 | A | CNI binary, agent binary, shared launcher, sysctl/link settings, cached bootstrap and workload images | Enabled systemd unit before kubelet |

@@ -1,0 +1,317 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-09",
+  "runnerRevision": "2d49ce1799aff68be50753163adec10da7a80ebc",
+  "upstreamGoSourceRevision": "f9a392b55b82ee532e0ba2a38c6bacfc79a3c64e",
+  "environment": {
+    "region": "westus3",
+    "zone": "1",
+    "kubernetesVersion": "1.36.5",
+    "vmSize": "Standard_D2s_v5",
+    "osImage": "AKSUbuntu-2404gen2containerd-202611.13.0",
+    "osDiskType": "Managed",
+    "osDiskGiB": 128,
+    "networkPlugin": "none",
+    "kubeProxyImage": "mcr.microsoft.com/oss/v2/kubernetes/kube-proxy:v1.36.5-19",
+    "kubeProxyMode": "iptables",
+    "baselineNodesPerCluster": 2,
+    "scaleOutNodesPerCluster": 3
+  },
+  "controls": {
+    "cniSha256": "f62e529387ddc90db59ae66af1ac32a4765b4f4a297c94188c3e781879e55768",
+    "agentSha256": "c5fd13ac298ce26c0d4cfcdfdefcafa00552ff1b1500c25ec8b5799e57bb5f8e",
+    "launcherSha256": "667f52f0a8c3202dcaeb18e984e658ace3c235ae7e3e2c76cfee383f33048233",
+    "bootstrapImageDigest": "sha256:803b63c6ce8c978329f4fc88629398054827dbed7d1db0ad765c56e51d232aa4",
+    "workloadImageDigest": "sha256:99c6b4bb4a1e1df3f0b3752168c89358794d02258ebebc26bf21c29399011a85",
+    "imagePullPolicy": "Never"
+  },
+  "rows": [
+    {
+      "mode": "systemd",
+      "trial": 1,
+      "status": "passed",
+      "scaleRequestedAt": "2026-12-09T21:51:38.314Z",
+      "nodeCreatedAt": "2026-12-09T21:52:30Z",
+      "nodeReadyAt": "2026-12-09T21:52:33Z",
+      "workloadReadyAt": "2026-12-09T21:53:02Z",
+      "scaleToNodeReadySeconds": 54.686,
+      "registrationToNodeReadySeconds": 3,
+      "scaleToWorkloadReadySeconds": 83.686,
+      "registrationToWorkloadReadySeconds": 32,
+      "armObservedSeconds": 73.022,
+      "crossNodeTCP": "passed-both-directions",
+      "scaleToConnectivitySeconds": 103.397,
+      "hostChecks": "passed"
+    },
+    {
+      "mode": "daemonset",
+      "trial": 1,
+      "status": "passed",
+      "scaleRequestedAt": "2026-12-09T21:55:12.232Z",
+      "nodeCreatedAt": "2026-12-09T21:56:01Z",
+      "nodeReadyAt": "2026-12-09T21:56:07Z",
+      "workloadReadyAt": "2026-12-09T21:56:28Z",
+      "scaleToNodeReadySeconds": 54.768,
+      "registrationToNodeReadySeconds": 6,
+      "scaleToWorkloadReadySeconds": 75.768,
+      "registrationToWorkloadReadySeconds": 27,
+      "armObservedSeconds": 71.657,
+      "crossNodeTCP": "passed-both-directions",
+      "scaleToConnectivitySeconds": 90.658,
+      "hostChecks": "passed"
+    },
+    {
+      "mode": "daemonset",
+      "trial": 2,
+      "status": "passed",
+      "scaleRequestedAt": "2026-12-09T21:58:29.352Z",
+      "nodeCreatedAt": "2026-12-09T21:59:15Z",
+      "nodeReadyAt": "2026-12-09T21:59:20Z",
+      "workloadReadyAt": "2026-12-09T21:59:33Z",
+      "scaleToNodeReadySeconds": 50.648,
+      "registrationToNodeReadySeconds": 5,
+      "scaleToWorkloadReadySeconds": 63.648,
+      "registrationToWorkloadReadySeconds": 18,
+      "armObservedSeconds": 61.915,
+      "crossNodeTCP": "passed-both-directions",
+      "scaleToConnectivitySeconds": 80.643,
+      "hostChecks": "passed"
+    },
+    {
+      "mode": "systemd",
+      "trial": 2,
+      "status": "passed",
+      "scaleRequestedAt": "2026-12-09T22:02:13.593Z",
+      "nodeCreatedAt": "2026-12-09T22:03:02Z",
+      "nodeReadyAt": "2026-12-09T22:03:03Z",
+      "workloadReadyAt": "2026-12-09T22:03:23Z",
+      "scaleToNodeReadySeconds": 49.407,
+      "registrationToNodeReadySeconds": 1,
+      "scaleToWorkloadReadySeconds": 69.407,
+      "registrationToWorkloadReadySeconds": 21,
+      "armObservedSeconds": 61.385,
+      "crossNodeTCP": "passed-both-directions",
+      "scaleToConnectivitySeconds": 91.213,
+      "hostChecks": "passed"
+    },
+    {
+      "mode": "systemd",
+      "trial": 3,
+      "status": "passed",
+      "scaleRequestedAt": "2026-12-09T22:05:33.786Z",
+      "nodeCreatedAt": "2026-12-09T22:06:24Z",
+      "nodeReadyAt": "2026-12-09T22:06:25Z",
+      "workloadReadyAt": "2026-12-09T22:06:56Z",
+      "scaleToNodeReadySeconds": 51.214,
+      "registrationToNodeReadySeconds": 1,
+      "scaleToWorkloadReadySeconds": 82.214,
+      "registrationToWorkloadReadySeconds": 32,
+      "armObservedSeconds": 60.541,
+      "crossNodeTCP": "passed-both-directions",
+      "scaleToConnectivitySeconds": 102.265,
+      "hostChecks": "passed"
+    },
+    {
+      "mode": "daemonset",
+      "trial": 3,
+      "status": "passed",
+      "scaleRequestedAt": "2026-12-09T22:09:04.417Z",
+      "nodeCreatedAt": "2026-12-09T22:09:50Z",
+      "nodeReadyAt": "2026-12-09T22:09:55Z",
+      "workloadReadyAt": "2026-12-09T22:10:05Z",
+      "scaleToNodeReadySeconds": 50.583,
+      "registrationToNodeReadySeconds": 5,
+      "scaleToWorkloadReadySeconds": 60.583,
+      "registrationToWorkloadReadySeconds": 15,
+      "armObservedSeconds": 60.343,
+      "crossNodeTCP": "passed-both-directions",
+      "scaleToConnectivitySeconds": 79.31,
+      "hostChecks": "passed"
+    },
+    {
+      "mode": "daemonset",
+      "trial": 4,
+      "status": "passed",
+      "scaleRequestedAt": "2026-12-09T22:12:13.046Z",
+      "nodeCreatedAt": "2026-12-09T22:12:56Z",
+      "nodeReadyAt": "2026-12-09T22:13:00Z",
+      "workloadReadyAt": "2026-12-09T22:13:13Z",
+      "scaleToNodeReadySeconds": 46.954,
+      "registrationToNodeReadySeconds": 4,
+      "scaleToWorkloadReadySeconds": 59.954,
+      "registrationToWorkloadReadySeconds": 17,
+      "armObservedSeconds": 50.97,
+      "crossNodeTCP": "passed-both-directions",
+      "scaleToConnectivitySeconds": 80.992,
+      "hostChecks": "passed"
+    },
+    {
+      "mode": "systemd",
+      "trial": 4,
+      "status": "passed",
+      "scaleRequestedAt": "2026-12-09T22:15:18.985Z",
+      "nodeCreatedAt": "2026-12-09T22:16:10Z",
+      "nodeReadyAt": "2026-12-09T22:16:11Z",
+      "workloadReadyAt": "2026-12-09T22:16:35Z",
+      "scaleToNodeReadySeconds": 52.015,
+      "registrationToNodeReadySeconds": 1,
+      "scaleToWorkloadReadySeconds": 76.015,
+      "registrationToWorkloadReadySeconds": 25,
+      "armObservedSeconds": 61.095,
+      "crossNodeTCP": "passed-both-directions",
+      "scaleToConnectivitySeconds": 91.666,
+      "hostChecks": "passed"
+    },
+    {
+      "mode": "systemd",
+      "trial": 5,
+      "status": "passed",
+      "scaleRequestedAt": "2026-12-09T22:18:37.788Z",
+      "nodeCreatedAt": "2026-12-09T22:19:29Z",
+      "nodeReadyAt": "2026-12-09T22:19:30Z",
+      "workloadReadyAt": "2026-12-09T22:19:47Z",
+      "scaleToNodeReadySeconds": 52.212,
+      "registrationToNodeReadySeconds": 1,
+      "scaleToWorkloadReadySeconds": 69.212,
+      "registrationToWorkloadReadySeconds": 18,
+      "armObservedSeconds": 64.321,
+      "crossNodeTCP": "passed-both-directions",
+      "scaleToConnectivitySeconds": 83.028,
+      "hostChecks": "passed"
+    },
+    {
+      "mode": "daemonset",
+      "trial": 5,
+      "status": "passed",
+      "scaleRequestedAt": "2026-12-09T22:21:54.658Z",
+      "nodeCreatedAt": "2026-12-09T22:22:45Z",
+      "nodeReadyAt": "2026-12-09T22:22:53Z",
+      "workloadReadyAt": "2026-12-09T22:23:21Z",
+      "scaleToNodeReadySeconds": 58.342,
+      "registrationToNodeReadySeconds": 8,
+      "scaleToWorkloadReadySeconds": 86.342,
+      "registrationToWorkloadReadySeconds": 36,
+      "armObservedSeconds": 72.007,
+      "crossNodeTCP": "passed-both-directions",
+      "scaleToConnectivitySeconds": 102.425,
+      "hostChecks": "passed"
+    }
+  ],
+  "pairedDaemonsetMinusSystemd": [
+    {
+      "pair": 1,
+      "order": [
+        "systemd",
+        "daemonset"
+      ],
+      "registrationToNodeReadyDeltaSeconds": 3,
+      "scaleToNodeReadyDeltaSeconds": 0.082
+    },
+    {
+      "pair": 2,
+      "order": [
+        "daemonset",
+        "systemd"
+      ],
+      "registrationToNodeReadyDeltaSeconds": 4,
+      "scaleToNodeReadyDeltaSeconds": 1.241
+    },
+    {
+      "pair": 3,
+      "order": [
+        "systemd",
+        "daemonset"
+      ],
+      "registrationToNodeReadyDeltaSeconds": 4,
+      "scaleToNodeReadyDeltaSeconds": -0.631
+    },
+    {
+      "pair": 4,
+      "order": [
+        "daemonset",
+        "systemd"
+      ],
+      "registrationToNodeReadyDeltaSeconds": 3,
+      "scaleToNodeReadyDeltaSeconds": -5.061
+    },
+    {
+      "pair": 5,
+      "order": [
+        "systemd",
+        "daemonset"
+      ],
+      "registrationToNodeReadyDeltaSeconds": 7,
+      "scaleToNodeReadyDeltaSeconds": 6.13
+    }
+  ],
+  "summary": {
+    "systemd": {
+      "passed": 5,
+      "failed": 0,
+      "scaleToNodeReadySeconds": {
+        "p50": 52.015,
+        "p95": 54.686,
+        "samples": 5
+      },
+      "registrationToNodeReadySeconds": {
+        "p50": 1,
+        "p95": 3,
+        "samples": 5
+      },
+      "scaleToWorkloadReadySeconds": {
+        "p50": 76.015,
+        "p95": 83.686,
+        "samples": 5
+      },
+      "registrationToWorkloadReadySeconds": {
+        "p50": 25,
+        "p95": 32,
+        "samples": 5
+      },
+      "armObservedSeconds": {
+        "p50": 61.385,
+        "p95": 73.022,
+        "samples": 5
+      },
+      "scaleToConnectivitySeconds": {
+        "p50": 91.666,
+        "p95": 103.397,
+        "samples": 5
+      }
+    },
+    "daemonset": {
+      "passed": 5,
+      "failed": 0,
+      "scaleToNodeReadySeconds": {
+        "p50": 50.648,
+        "p95": 58.342,
+        "samples": 5
+      },
+      "registrationToNodeReadySeconds": {
+        "p50": 5,
+        "p95": 8,
+        "samples": 5
+      },
+      "scaleToWorkloadReadySeconds": {
+        "p50": 63.648,
+        "p95": 86.342,
+        "samples": 5
+      },
+      "registrationToWorkloadReadySeconds": {
+        "p50": 18,
+        "p95": 36,
+        "samples": 5
+      },
+      "armObservedSeconds": {
+        "p50": 61.915,
+        "p95": 72.007,
+        "samples": 5
+      },
+      "scaleToConnectivitySeconds": {
+        "p50": 80.992,
+        "p95": 102.425,
+        "samples": 5
+      }
+    }
+  }
+}
