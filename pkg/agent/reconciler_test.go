@@ -235,6 +235,9 @@ func (s *fakeK8sStore) UpdateConfigMap(ctx context.Context, namespace string, cm
 		s.cmConflicts++
 		return nil, k8s.ErrConflict
 	}
+	if curRV, err := strconv.Atoi(cur.Metadata.ResourceVersion); err == nil && curRV > s.cmRV {
+		s.cmRV = curRV
+	}
 	s.cmRV++
 	stored := *cloneCM(*cm)
 	stored.Metadata.ResourceVersion = strconv.Itoa(s.cmRV)
