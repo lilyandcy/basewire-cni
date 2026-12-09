@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -238,12 +238,15 @@ export async function trial(arm, trialNumber, env) {
     }
     try {
       if (scaleAttempted) {
-        az(['aks', 'nodepool', 'scale', '--node-count', '2']);
+        az(['aks', 'nodepool', 'scale', '--node-count', '2', '--no-wait']);
         const deadline = Date.now() + timeoutSeconds * 1000;
         let settled = false;
         while (Date.now() < deadline) {
           const nodes = kubectl(['get', 'nodes', '-l', `agentpool=${arm.pool}`, '-o', 'json']).items;
-          if (nodes.length === 2 && nodes.every(n => readyTime(n))) { settled = true; break; }
+          const pool = az(['aks', 'nodepool', 'show']);
+          if (pool.provisioningState === 'Failed') throw new Error('ARM scale-down failed.');
+          if (pool.provisioningState === 'Succeeded' && pool.count === 2 &&
+            nodes.length === 2 && nodes.every(n => readyTime(n))) { settled = true; break; }
           await sleep(pollSeconds * 1000);
         }
         if (!settled) throw new Error('Pool did not settle at two Ready nodes after scale-down.');
@@ -275,6 +278,9 @@ async function main() {
   }
   if (config.arms[0].cluster === config.arms[1].cluster || config.arms[0].context === config.arms[1].context) {
     throw new Error('Use two separate, disposable clusters/contexts for matched cluster-wide 2-to-3 scaling.');
+  }
+  if (existsSync(values.output) && readdirSync(values.output).length) {
+    throw new Error('Output directory must be new or empty; preserve evidence from previous runs.');
   }
   mkdirSync(values.output, { recursive: true });
   const metadata = config.arms.map(a => JSON.parse(readFileSync(a.pisMetadata, 'utf8')));

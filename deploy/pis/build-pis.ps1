@@ -27,7 +27,7 @@ $ErrorActionPreference = "Stop"
 $azureCli = Get-Command az -CommandType Application | Select-Object -First 1 -ExpandProperty Source
 function Invoke-PisAz {
     $azureArgs = @($args)
-    if ($Subscription) { $azureArgs += @("--subscription", $Subscription) }
+    if ($Subscription -and $azureArgs[0] -ne "ad") { $azureArgs += @("--subscription", $Subscription) }
     & $azureCli @azureArgs
 }
 if ($StartupMode -eq "daemonset" -and -not $BootstrapImage) {
@@ -133,7 +133,9 @@ if ($AuthMode -eq "uami") {
     if ($LASTEXITCODE -ne 0) { throw "Failed to create UAMI $UamiName" }
     $uamiClientId = $uami.clientId
 
-    $meObjId = (Invoke-PisAz ad signed-in-user show --query id -o tsv).Trim()
+    $meObjId = Invoke-PisAz ad signed-in-user show --query id -o tsv
+    if ($LASTEXITCODE -ne 0 -or -not $meObjId) { throw "Failed to resolve signed-in user's object ID" }
+    $meObjId = $meObjId.Trim()
     Invoke-PisAz role assignment create --assignee-object-id $meObjId --assignee-principal-type User --role "Storage Blob Data Contributor" --scope $sa.id --only-show-errors | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Failed to assign Storage Blob Data Contributor to current user" }
     Invoke-PisAz role assignment create --assignee-object-id $uami.principalId --assignee-principal-type ServicePrincipal --role "Storage Blob Data Reader" --scope $sa.id --only-show-errors | Out-Null
