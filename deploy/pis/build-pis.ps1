@@ -24,7 +24,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$azureCli = (Get-Command az -CommandType Application).Source
+$azureCli = Get-Command az -CommandType Application | Select-Object -First 1 -ExpandProperty Source
 function Invoke-PisAz {
     $azureArgs = @($args)
     if ($Subscription) { $azureArgs += @("--subscription", $Subscription) }
