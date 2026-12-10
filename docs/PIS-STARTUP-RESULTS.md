@@ -1,5 +1,10 @@
 # PIS-baked systemd versus DaemonSet: live AKS results
 
+These are the original five-pair smoke results. The subsequent
+[100-pair comparison](PIS-STARTUP-100-PAIR-RESULTS.md) found a paired p50 total
+Node Ready penalty of approximately 5 seconds for the DaemonSet. The original
+five pairs are not included in that larger dataset.
+
 ## Result
 
 On December 9, 2026, five alternating pairs of live AKS scale-outs completed

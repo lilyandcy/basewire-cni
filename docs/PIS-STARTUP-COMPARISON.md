@@ -2,8 +2,10 @@
 
 This experiment compares **the same BaseWire CNI**, not BaseWire versus Cilium:
 
-The [December 9, 2026 live results](PIS-STARTUP-RESULTS.md) contain five measured
-pairs, complete sanitized timing data, and interpretation limits.
+The [100-pair live results](PIS-STARTUP-100-PAIR-RESULTS.md) contain the larger
+comparison, sanitized timing data, interruptions, and interpretation limits.
+The earlier [five-pair smoke results](PIS-STARTUP-RESULTS.md) remain available
+separately.
 
 | Arm | Baked contents | Agent startup |
 |---|---|---|
