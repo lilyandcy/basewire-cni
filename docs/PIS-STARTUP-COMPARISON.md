@@ -111,6 +111,10 @@ node .\scripts\compare-pis-startup.mjs --config .\pis-out\comparison.json `
 smoke-test pace, allow roughly 11-12 hours plus initial image/cluster preparation.
 Keep the execution host awake and authenticated, retain incremental evidence,
 and tear down the disposable cloud resources after the run, including on failure.
+Read-only `kubectl get` calls retry a TLS handshake timeout at most twice, logging
+each retry. Mutations and other errors are not retried. Condition timestamps
+remain the source of readiness durations; retry delays can increase observed
+completion upper bounds.
 
 The runner validates context/API-server identity, BYO networking, pool settings,
 PIS IDs, labels, matching binary/launcher hashes and cached image digests **before

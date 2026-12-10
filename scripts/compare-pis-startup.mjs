@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 const digestImage = /^[a-zA-Z0-9][a-zA-Z0-9._:/-]*@sha256:[a-f0-9]{64}$/;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-export function cli(file, args, input) {
+export function cli(file, args, input, run = spawnSync) {
   let executable = file;
   let argv = args;
   // az is a .cmd shim on Windows. Encode arguments instead of shell-interpolating them.
@@ -17,14 +17,17 @@ export function cli(file, args, input) {
     executable = 'pwsh';
     argv = ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
   }
-  const result = spawnSync(executable, argv, {
-    input, encoding: 'utf8', timeout: 90_000, maxBuffer: 32 * 1024 * 1024,
-  });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${file} ${args.join(' ')} failed (${result.status}): ${result.stderr || result.stdout}`);
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const result = run(executable, argv, {
+      input, encoding: 'utf8', timeout: 90_000, maxBuffer: 32 * 1024 * 1024,
+    });
+    if (result.error) throw result.error;
+    if (result.status === 0) return result.stdout.trim();
+    const error = `${file} ${args.join(' ')} failed (${result.status}): ${result.stderr || result.stdout}`;
+    if (file !== 'kubectl' || !args.includes('get') || attempt === 3 ||
+      !/TLS handshake timeout/.test(result.stderr || '')) throw new Error(error);
+    console.error(`Retrying read-only kubectl get after TLS handshake timeout (${attempt}/3): ${error}`);
   }
-  return result.stdout.trim();
 }
 
 function save(path, data) {

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { measurement, parseTrialCount, summarize, trial, validateMetadata, validatePools } from './compare-pis-startup.mjs';
+import { cli, measurement, parseTrialCount, summarize, trial, validateMetadata, validatePools } from './compare-pis-startup.mjs';
 
 const hash = 'a'.repeat(64);
 const metadata = {
@@ -25,6 +25,31 @@ test('accepts 100 paired trials while retaining a bounded positive integer limit
   for (const value of ['1', '5', '100']) assert.equal(parseTrialCount(value), Number(value));
   for (const value of ['0', '-1', '1.5', '101', 'NaN', 'Infinity']) {
     assert.throws(() => parseTrialCount(value), /integer from 1 to 100/);
+  }
+});
+
+test('bounds and logs TLS handshake retries for reads without retrying mutations or other failures', t => {
+  const warnings = [];
+  t.mock.method(console, 'error', message => warnings.push(message));
+  const timeout = { status: 1, stderr: 'Unable to connect to the server: net/http: TLS handshake timeout', stdout: '' };
+  let calls = 0;
+  assert.equal(cli('kubectl', ['get', 'pod', 'target'], undefined, () => {
+    calls++;
+    return calls === 1 ? timeout : { status: 0, stdout: 'ready\n' };
+  }), 'ready');
+  assert.equal(calls, 2);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /Retrying read-only/);
+  for (const [command, result, expectedCalls] of [
+    ['get', timeout, 3], ['delete', timeout, 1],
+    ['get', { ...timeout, stderr: 'Forbidden' }, 1],
+  ]) {
+    calls = 0;
+    assert.throws(() => cli('kubectl', [command, 'pod', 'target'], undefined, () => {
+      calls++;
+      return result;
+    }), /failed/);
+    assert.equal(calls, expectedCalls);
   }
 });
 
